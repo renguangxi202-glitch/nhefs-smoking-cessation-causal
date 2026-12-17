@@ -1,0 +1,172 @@
+---
+title: "Getting started with nhefscausal"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with nhefscausal}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 7,
+  fig.height = 4.5
+)
+```
+
+`nhefscausal` turns the NHEFS smoking-cessation example into a reproducible
+target-trial analysis toolkit. The package bundles a cleaned snapshot of the
+cohort, data-preparation helpers, seven classic causal estimators plus TMLE and
+cross-fitted double machine learning (DML), diagnostics, sensitivity analyses
+and probabilistic quantitative bias analysis.
+
+The causal question is the mean effect of quitting smoking between 1971 and 1982
+on 10-year weight change among people who were still smoking in 1971. The
+pre-specified baseline confounders are sex, race, age, education, smoking
+intensity, years of smoking, recreational exercise, usual daily activity and
+baseline weight, with quadratic terms for age, smoking intensity, smoking years
+and baseline weight.
+
+## Data and analytic cohort
+
+```{r data}
+library(nhefscausal)
+
+data("nhefs", package = "nhefscausal")
+dim(nhefs)
+table(nhefs$qsmk, useNA = "ifany")
+```
+
+`analytic_cohort()` recodes categorical variables and restricts to complete-case
+participants with observed 10-year weight change and complete confounders.
+With the bundled data this yields 1,566 participants: 403 quit and 1,163
+continued smoking.
+
+```{r cohort}
+dat <- analytic_cohort()
+nrow(dat)
+table(dat$qsmk)
+sample_flow()
+```
+
+## Propensity scores, weights and balance
+
+`add_iptw_weights()` fits the logistic propensity-score model and adds
+unstabilized, stabilized and 1st/99th-percentile truncated weights.
+`balance_table()` and `weight_diagnostics()` summarise covariate balance
+(18 model covariates, including quadratic and dummy terms), overlap and
+effective sample size.
+
+```{r weights}
+weighted <- add_iptw_weights(dat)
+summary(weighted$ps)
+summary(weighted$w_st)
+
+bal <- balance_table(dat)
+c(max_before = max(bal$abs_smd_before), max_after = max(bal$abs_smd_after))
+
+diag_tab <- weight_diagnostics(dat)
+diag_tab[diag_tab$metric %in% c("ps_auc", "ps_min", "ps_max",
+                                "ess_total_stabilized",
+                                "n_covariates_after_abs_smd_lt_0.1"), ]
+```
+
+## Nine estimators
+
+`estimate_effects()` returns point estimates for naive difference, OLS
+regression adjustment, Horvitz-Thompson IPTW, normalized stabilized IPTW,
+truncated IPTW, g-computation, AIPW, TMLE and cross-fitted DML. The naive,
+OLS, IPTW and g-computation estimators are implemented directly with base R
+`glm()`/`lm()` models.
+
+```{r fast-estimators}
+estimate_effects(dat, include_dml = FALSE)
+```
+
+### TMLE
+
+`tmle_effect()` fits a logistic propensity-score model and a main-terms linear
+outcome model, then fluctuates the outcome regression along the clever
+covariate $H(A, X) = A / e(X) - (1 - A) / (1 - e(X))$ with a Gaussian linear
+fluctuation. Inference uses the efficient influence function.
+
+```{r tmle}
+tm <- tmle_effect(dat)
+tm
+```
+
+### Cross-fitted DML
+
+`dml_effect()` uses 5-fold cross-fitting with random-forest nuisance learners
+from `ranger`: a probability forest for the propensity score and separate
+regression forests for the treated and control outcome surfaces. The
+orthogonal score is the AIPW influence-function score evaluated with
+out-of-fold nuisances; standard errors are the sample standard deviation of the
+influence function divided by $\sqrt{n}$.
+
+```{r dml}
+dml <- dml_effect(dat, n_folds = 3, n_trees = 150, seed = 20261218)
+dml[c("estimate", "se", "ci_low", "ci_high", "ps_range", "n_trimmed")]
+```
+
+For the full comparison table with 95% confidence intervals, use
+`summarise_effects()`. Fast estimators receive percentile bootstrap intervals;
+DML receives a Wald interval from its influence function.
+
+```{r summarise}
+res <- summarise_effects(dat, n_boot = 100, seed = 20261218,
+                         include_dml = TRUE, dml_folds = 3, dml_trees = 150)
+knitr::kable(res$estimates[, c("estimator", "estimate_kg", "se", "ci_low", "ci_high")],
+             digits = 3)
+```
+
+## Sensitivity analyses
+
+`ipcw_sensitivity()` re-fits a censoring model for observing 1982 weight in the
+full cohort and combines IPTW with inverse probability of censoring weights.
+`evalue_sensitivity()` computes approximate E-values for unmeasured confounding.
+`subgroup_analysis()` reports exploratory AIPW estimates by sex, baseline
+smoking intensity and age.
+
+```{r sensitivity}
+ipcw <- ipcw_sensitivity(n_boot = 20, seed = 20261218)
+ipcw$table[, c("estimator", "estimate_kg", "se", "ci_low", "ci_high")]
+
+evalue_sensitivity(dat)[, c("estimator", "evalue_point", "evalue_ci")]
+
+subgroup_analysis(dat)[, c("subgroup_variable", "level", "n",
+                           "aipw_estimate_kg", "ci_low", "ci_high")]
+```
+
+## Quantitative bias analysis
+
+`quantitative_bias_analysis()` asks how strong an unmeasured binary confounder
+would have to be to change the conclusion. Under the bias model
+$\text{bias} \approx \delta_Y (p_1 - p_0)$, where $p_1$ is obtained from $p_0$
+and the odds ratio $OR_{AU}$, the function returns a deterministic scenario
+grid and a probabilistic Monte Carlo summary.
+
+```{r bias}
+qba <- quantitative_bias_analysis(
+  dat,
+  tau_hat = res$estimates$estimate_kg[res$estimates$estimator == "aipw"],
+  se_tau = res$estimates$se[res$estimates$estimator == "aipw"],
+  n_sim = 500,
+  seed = 20261218
+)
+qba$grid
+qba$summary[qba$summary$metric %in%
+              c("observed_aipw_kg", "adjusted_median_kg",
+                "adjusted_ci_low", "adjusted_ci_high", "prob_adjusted_le_0"), ]
+```
+
+## Full pipeline
+
+`run_analysis()` runs all tables in one call. With the repository checkout,
+`Rscript analysis/run_all.R` additionally builds figures 1--6 and runs
+`analysis/check_model.R`; see the repository README for the current full-cohort
+results.

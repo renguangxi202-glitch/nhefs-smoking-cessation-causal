@@ -1,35 +1,26 @@
 # =============================================================================
-# check_model.R - lightweight integrity checks for the NHEFS causal pipeline
-# Usage (from the repository root):  Rscript tests/check_model.R
+# analysis/check_model.R - integrity checks for the NHEFS causal pipeline
+# Usage (from the repository root): Rscript analysis/check_model.R
 # =============================================================================
 
-required_tables <- c(
-  "outputs/tables/sample_flow.csv",
-  "outputs/tables/missingness_summary.csv",
-  "outputs/tables/estimator_results.csv",
-  "outputs/tables/bootstrap_estimates.csv",
-  "outputs/tables/propensity_scores.csv",
-  "outputs/tables/model_fit_stats.csv",
-  "outputs/tables/balance_table.csv",
-  "outputs/tables/weight_diagnostics.csv",
-  "outputs/tables/table1_baseline.csv",
-  "outputs/tables/ipcw_sensitivity.csv",
-  "outputs/tables/censoring_model_qsmk.csv",
-  "outputs/tables/evalue_sensitivity.csv",
-  "outputs/tables/subgroup_results.csv"
-)
-required_figures <- c(
-  "outputs/figures/fig1_balance_love.png",
-  "outputs/figures/fig2_ps_overlap.png",
-  "outputs/figures/fig3_estimator_forest.png",
-  "outputs/figures/fig4_weight_diagnostics.png",
-  "outputs/figures/fig5_subgroup_forest.png"
-)
+required_tables <- file.path("outputs/tables", c(
+  "sample_flow.csv", "missingness_summary.csv", "table1_baseline.csv",
+  "balance_table.csv", "weight_diagnostics.csv", "propensity_scores.csv",
+  "estimator_results.csv", "bootstrap_estimates.csv", "model_fit_stats.csv",
+  "ipcw_sensitivity.csv", "censoring_model_qsmk.csv", "evalue_sensitivity.csv",
+  "subgroup_results.csv", "bias_scenario_grid.csv",
+  "bias_probabilistic_summary.csv", "bias_probabilistic_draws.csv"
+))
+required_figures <- file.path("outputs/figures", c(
+  "fig1_balance_love.png", "fig2_ps_overlap.png",
+  "fig3_estimator_forest.png", "fig4_weight_diagnostics.png",
+  "fig5_subgroup_forest.png", "fig6_bias_analysis.png"
+))
 missing_files <- c(required_tables, required_figures)[
   !file.exists(c(required_tables, required_figures))
 ]
 if (length(missing_files) > 0) {
-  stop("Missing output files (run Rscript R/run_all.R first): ",
+  stop("Missing output files (run Rscript analysis/run_all.R first): ",
        paste(missing_files, collapse = ", "))
 }
 
@@ -56,12 +47,20 @@ ipcw <- read.csv("outputs/tables/ipcw_sensitivity.csv", stringsAsFactors = FALSE
 cens <- read.csv("outputs/tables/censoring_model_qsmk.csv")
 ev <- read.csv("outputs/tables/evalue_sensitivity.csv")
 sub <- read.csv("outputs/tables/subgroup_results.csv")
+bgrid <- read.csv("outputs/tables/bias_scenario_grid.csv")
+bsum <- read.csv("outputs/tables/bias_probabilistic_summary.csv")
+bdraw <- read.csv("outputs/tables/bias_probabilistic_draws.csv")
 
 diag_val <- function(metric) diag$value[diag$metric == metric]
-est_val <- function(name, col = "estimate_kg") est[[col]][est$estimator == name]
+stat_val <- function(metric) model_stats$value[model_stats$metric == metric]
+est_val <- function(name, col = "estimate_kg") est[[col]][est$estimator %in% name]
+bsum_val <- function(metric) bsum$value[bsum$metric == metric]
+fast_estimators <- c("naive", "ols", "iptw_ht", "iptw_stabilized",
+                     "iptw_truncated", "gcomp", "aipw", "tmle")
+all_estimators <- c(fast_estimators, "dml")
 
 # ---- Data snapshot and sample flow ------------------------------------------------
-raw <- read.csv("data/nhefs.csv")
+raw <- read.csv("inst/extdata/nhefs.csv")
 check("Raw NHEFS snapshot has 1,629 rows and 67 columns",
       nrow(raw) == 1629 && ncol(raw) == 67)
 check("Analytic cohort has 1,566 participants (403 quit, 1,163 continued)",
@@ -97,14 +96,24 @@ check("Propensity model AUC is plausible (between 0.5 and 1)",
       diag_val("ps_auc") > 0.5 && diag_val("ps_auc") < 1)
 
 # ---- Estimator results ------------------------------------------------------------
-expected_estimators <- c("naive", "ols", "iptw_ht", "iptw_stabilized",
-                         "iptw_truncated", "gcomp", "aipw")
-check("Estimator results contain all seven pre-specified estimators",
-      nrow(est) == 7 && setequal(est$estimator, expected_estimators))
+check("Estimator results contain all nine estimators (8 fast + DML)",
+      nrow(est) == 9 && setequal(est$estimator, all_estimators) &&
+        all(nzchar(est$label)))
 check("All estimator point estimates and CIs are finite and ordered",
-      all(is.finite(est$estimate_kg)) && all(is.finite(est$ci_low)) &&
+      all(is.finite(est$estimate_kg)) && all(is.finite(est$se)) &&
+        all(est$se > 0) && all(is.finite(est$ci_low)) &&
         all(is.finite(est$ci_high)) && all(est$ci_low < est$estimate_kg) &&
         all(est$estimate_kg < est$ci_high))
+check("TMLE point estimate reproduces the validated prototype and uses bootstrap CI",
+      abs(est_val("tmle") - 3.444925) < 5e-4 &&
+        grepl("bootstrap", est_val("tmle", "ci_method")) &&
+        abs(est_val("tmle") - est_val("aipw")) < 0.01)
+check("DML estimate is finite and in a plausible range",
+      is.finite(est_val("dml")) && est_val("dml") > 2 && est_val("dml") < 5)
+check("Fast estimators use bootstrap CIs; DML uses Wald influence-function CI",
+      all(grepl("bootstrap", est_val(fast_estimators, "ci_method"))) &&
+        grepl("Wald", est_val("dml", "ci_method")) &&
+        grepl("DML", est_val("dml", "ci_method")))
 check("Naive estimate equals unadjusted mean difference",
       abs(est_val("naive") - (mean(ps$wt82_71[ps$qsmk == 1]) -
                                 mean(ps$wt82_71[ps$qsmk == 0]))) < 1e-8)
@@ -122,18 +131,26 @@ check("Adjusted estimates are larger than the naive estimate and in a plausible 
         all(est$estimate_kg > 2 & est$estimate_kg < 5))
 
 # ---- Bootstrap output -------------------------------------------------------------
-check("Bootstrap file has 1,000 successful resamples and all estimators",
-      nrow(boot) == 1000 && all(expected_estimators %in% names(boot)))
+check("Bootstrap file has 1,000 successful resamples and all fast estimators",
+      nrow(boot) == 1000 && all(fast_estimators %in% names(boot)) &&
+        !"dml" %in% names(boot))
 check("Bootstrap SEs match SD of stored bootstrap draws",
-      all(sapply(expected_estimators, function(e) {
-        abs(sd(boot[[e]]) - est_val(e, "se_boot")) < 1e-8
+      all(sapply(fast_estimators, function(e) {
+        abs(sd(boot[[e]]) - est_val(e, "se")) < 1e-8
       })))
 check("Bootstrap percentile CIs match stored draws",
-      all(sapply(expected_estimators, function(e) {
+      all(sapply(fast_estimators, function(e) {
         q <- as.numeric(quantile(boot[[e]], c(0.025, 0.975)))
         abs(q[1] - est_val(e, "ci_low")) < 1e-8 &&
           abs(q[2] - est_val(e, "ci_high")) < 1e-8
       })))
+check("Model fit stats record bootstrap and DML tuning details",
+      stat_val("bootstrap_requested") == 1000 &&
+        stat_val("bootstrap_successful") >= 950 &&
+        stat_val("dml_n_folds") == 5 && stat_val("dml_n_trees") == 500 &&
+        stat_val("dml_ps_min") > 0 && stat_val("dml_ps_max") < 1 &&
+        stat_val("dml_ps_trimmed_min") >= 0.01 &&
+        stat_val("dml_ps_trimmed_max") <= 0.99)
 
 # ---- Balance and diagnostics ------------------------------------------------------
 check("Balance table covers 18 model covariates",
@@ -184,11 +201,34 @@ check("All subgroup CIs are finite and contain their AIPW estimate",
       all(is.finite(sub$aipw_estimate_kg)) &&
         all(sub$ci_low < sub$aipw_estimate_kg & sub$aipw_estimate_kg < sub$ci_high))
 
+# ---- Quantitative bias analysis ---------------------------------------------------
+check("Deterministic bias grid has 12 scenarios following the bias formula",
+      nrow(bgrid) == 12 && all(is.finite(bgrid$bias_kg)) &&
+        all(bgrid$p1 > bgrid$p0) &&
+        max(abs(bgrid$bias_kg - bgrid$delta_y * (bgrid$p1 - bgrid$p0))) < 1e-10 &&
+        max(abs(bgrid$adjusted_estimate_kg -
+                  (est_val("aipw") - bgrid$bias_kg))) < 1e-8)
+check("Bias-adjusted deterministic CIs are ordered and exclude the null in all scenarios",
+      all(bgrid$adjusted_ci_low < bgrid$adjusted_estimate_kg) &&
+        all(bgrid$adjusted_estimate_kg < bgrid$adjusted_ci_high) &&
+        all(bgrid$ci_excludes_null))
+check("Probabilistic bias analysis has 2,000 draws and coherent summary metrics",
+      nrow(bdraw) == 2000 && bsum_val("n_sim") == 2000 &&
+        abs(bsum_val("observed_aipw_kg") - est_val("aipw")) < 1e-8 &&
+        abs(bsum_val("adjusted_median_kg") -
+              median(bdraw$adjusted_estimate_kg)) < 1e-8 &&
+        max(abs(bdraw$adjusted_estimate_kg -
+                  (bdraw$tau_draw_kg - bdraw$bias_kg))) < 1e-10 &&
+        mean(bdraw$bias_kg > 0) > 0.95 &&
+        bsum_val("prob_adjusted_le_0") >= 0 &&
+        bsum_val("prob_adjusted_le_0") < 0.05)
+
 # ---- Output files -----------------------------------------------------------------
-check("All five figures exist and are non-trivial PNG files",
-      all(file.info(required_figures)$size > 20000))
-check("All required output tables exist",
-      all(file.exists(required_tables)))
+check("All six figures exist and are non-trivial PNG files",
+      length(required_figures) == 6 &&
+        all(file.info(required_figures)$size > 20000))
+check("All 16 required output tables exist",
+      length(required_tables) == 16 && all(file.exists(required_tables)))
 
 cat(sprintf("\n%d passed, %d failed\n", passed, failed))
 if (failed > 0) quit(status = 1)

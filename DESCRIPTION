@@ -1,0 +1,26 @@
+Package: nhefscausal
+Title: Target-Trial Causal Analysis of Smoking Cessation and Weight Change
+Version: 0.1.0
+Authors@R: person("Antide", role = c("aut", "cre"), email = "renguangxi202@gmail.com")
+Description: A reproducible toolkit for target-trial emulation of smoking
+    cessation and 10-year weight change in the NHEFS cohort. Provides
+    propensity-score weighting (IPTW, stabilized and truncated weights),
+    regression adjustment, g-computation, augmented inverse probability
+    weighting (AIPW), targeted maximum likelihood estimation (TMLE),
+    cross-fitted double machine learning (DML) with random forests,
+    covariate-balance diagnostics, inverse probability of censoring weighting
+    (IPCW), E-values, exploratory subgroup analyses and probabilistic
+    quantitative bias analysis.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1)
+Imports: stats, ranger, EValue
+Suggests: testthat (>= 3.0.0), ggplot2, dplyr, tidyr, patchwork, scales,
+    knitr, rmarkdown, pkgload
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+LazyData: true
+URL: https://renguangxi202-glitch.github.io/nhefs-smoking-cessation-causal/
+BugReports: https://github.com/renguangxi202-glitch/nhefs-smoking-cessation-causal/issues
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.2

@@ -1,0 +1,16 @@
+^analysis$
+^outputs$
+^data-raw$
+^content$
+^docs$
+^pkgdown$
+^\.github$
+^README\.md$
+^METHODS\.md$
+^CITATION\.cff$
+^_pkgdown\.yml$
+^.*\.log$
+^_scratch.*
+^\.\.Rcheck$
+^.*\.Rcheck$
+^.*\.tar\.gz$

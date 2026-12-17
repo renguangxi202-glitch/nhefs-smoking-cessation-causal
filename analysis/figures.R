@@ -1,6 +1,12 @@
 # =============================================================================
-# 05_figures.R - publication-ready figures for the NHEFS causal analysis
+# analysis/figures.R - publication-ready figures for the NHEFS causal analysis
+# Reads outputs/tables/*.csv and writes outputs/figures/fig1..fig6 PNG files.
 # =============================================================================
+
+if (!file.exists("outputs/tables/estimator_results.csv")) {
+  stop("Run `Rscript analysis/run_all.R` first: output tables are missing.")
+}
+dir.create("outputs/figures", recursive = TRUE, showWarnings = FALSE)
 
 suppressPackageStartupMessages({
   library(ggplot2)
@@ -116,18 +122,18 @@ p3 <- ggplot(est, aes(x = estimate_kg, y = label)) +
   geom_text(aes(x = text_x, label = sprintf("%.2f (%.2f, %.2f)", estimate_kg, ci_low, ci_high)),
             hjust = 0, size = 3.05, colour = "#374151") +
   scale_colour_manual(values = c("FALSE" = pc("navy"), "TRUE" = pc("teal")), guide = "none") +
-  scale_x_continuous(limits = c(min(est$ci_low) - 0.15, max(est$ci_high) + 2.35),
+  scale_x_continuous(limits = c(min(est$ci_low) - 0.15, max(est$ci_high) + 2.55),
                      breaks = seq(0, 5, by = 1), expand = expansion(mult = c(0.01, 0.01))) +
   labs(
     title = "Estimated effect of smoking cessation on 10-year weight change",
     subtitle = "Mean difference in weight change (kg), quit smoking vs continued smoking; all models adjust for the same pre-specified confounders",
-    x = "Mean difference in 10-year weight change, kg (95% percentile bootstrap CI)",
+    x = "Mean difference in 10-year weight change, kg (95% CI)",
     y = NULL,
-    caption = "AIPW highlighted in teal. Estimates shown with 95% percentile bootstrap CIs from 1,000 participant-level resamples."
+    caption = "AIPW highlighted in teal. Percentile bootstrap CIs (1,000 resamples) for the eight fast estimators; cross-fitted DML uses a Wald CI from its influence-function SE."
   ) +
   theme_pub()
 ggsave("outputs/figures/fig3_estimator_forest.png", p3,
-       width = 11.0, height = 5.4, dpi = 220, bg = "white")
+       width = 12.0, height = 6.2, dpi = 220, bg = "white")
 
 # ---- Figure 4: weight distributions -----------------------------------------------
 p4a <- ggplot(ps, aes(x = w_un)) +
@@ -194,6 +200,62 @@ p5 <- ggplot(sub, aes(x = aipw_estimate_kg, y = level, colour = subgroup_variabl
   theme_pub()
 ggsave("outputs/figures/fig5_subgroup_forest.png", p5,
        width = 9.2, height = 6.4, dpi = 220, bg = "white")
+
+# ---- Figure 6: quantitative bias analysis -----------------------------------------
+draws <- read.csv("outputs/tables/bias_probabilistic_draws.csv", stringsAsFactors = FALSE)
+grid <- read.csv("outputs/tables/bias_scenario_grid.csv", stringsAsFactors = FALSE)
+bsum <- read.csv("outputs/tables/bias_probabilistic_summary.csv", stringsAsFactors = FALSE)
+bsum_val <- function(metric) bsum$value[bsum$metric == metric]
+
+p6a <- ggplot(draws, aes(x = adjusted_estimate_kg)) +
+  geom_histogram(bins = 45, fill = pc("teal"), colour = "white", linewidth = 0.25, alpha = 0.85) +
+  geom_vline(xintercept = 0, linetype = "dotted", colour = pc("grey"), linewidth = 0.5) +
+  geom_vline(xintercept = bsum_val("observed_aipw_kg"), linetype = "solid",
+             colour = pc("navy"), linewidth = 0.7) +
+  geom_vline(xintercept = bsum_val("adjusted_median_kg"), linetype = "dashed",
+             colour = pc("coral"), linewidth = 0.7) +
+  labs(
+    title = "Probabilistic bias-adjusted ATE",
+    subtitle = sprintf("Observed %.2f kg (solid); median %.2f kg (dashed); 95%% interval %.2f\u2013%.2f kg",
+                       bsum_val("observed_aipw_kg"), bsum_val("adjusted_median_kg"),
+                       bsum_val("adjusted_ci_low"), bsum_val("adjusted_ci_high")),
+    x = "Bias-adjusted ATE, kg",
+    y = "Monte Carlo draws"
+  ) +
+  theme_pub(base_size = 10)
+
+grid$or_f <- factor(sprintf("%.1f", grid$or_au))
+grid$delta_f <- factor(sprintf("%.1f", grid$delta_y))
+p6b <- ggplot(grid, aes(x = or_f, y = delta_f, fill = adjusted_estimate_kg)) +
+  geom_tile(colour = "white", linewidth = 0.9) +
+  geom_text(aes(label = sprintf("%.2f", adjusted_estimate_kg)),
+            size = 3.5, colour = "#1f2937") +
+  scale_fill_gradientn(colours = c("#e76f51", "#f4e4c1", "#2a9d8f")) +
+  labs(
+    title = "Deterministic scenario grid",
+    subtitle = sprintf("p0 = %.2f; cells show bias-adjusted ATE (kg)", grid$p0[1]),
+    x = "OR(U, smoking cessation)",
+    y = "U effect on weight change (kg)",
+    fill = "Adjusted ATE (kg)"
+  ) +
+  theme_pub(base_size = 10) +
+  theme(legend.position = "right",
+        legend.title = element_text(size = 9, colour = "#374151"))
+
+p6 <- p6a + p6b +
+  plot_layout(widths = c(1.05, 1)) +
+  plot_annotation(
+    title = "Quantitative bias analysis for an unmeasured binary confounder",
+    subtitle = "Approximate bias = \u03b4_Y \u00d7 (p1 \u2212 p0), where OR_AU links U to smoking cessation and p0, p1 are U prevalences in untreated and treated groups",
+    caption = sprintf("Priors: p0 ~ Beta(mean %.2f, SD %.2f); OR ~ log-normal(median %.1f, log-SD %.2f); \u03b4_Y ~ log-normal(median %.1f kg, log-SD %.2f); observed ATE ~ Normal(AIPW, bootstrap SE).\nP(adjusted \u2264 0) = %.3f.",
+                      bsum_val("p0_mean_prior"), bsum_val("p0_sd_prior"),
+                      bsum_val("or_median_prior"), 0.25,
+                      bsum_val("delta_median_prior"), 0.5,
+                      bsum_val("prob_adjusted_le_0")),
+    theme = theme_pub()
+  )
+ggsave("outputs/figures/fig6_bias_analysis.png", p6,
+       width = 12.0, height = 5.8, dpi = 220, bg = "white")
 
 cat("Figures written to outputs/figures/:\n")
 print(list.files("outputs/figures", pattern = "\\.png$"))

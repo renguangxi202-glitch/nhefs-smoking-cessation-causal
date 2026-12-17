@@ -5,3 +5,10 @@
 .DS_Store
 *.log
 _scratch*
+analysis/0[1-5]_*.R
+..Rcheck/
+*.tar.gz
+.Rcheck/
+docs/
+vignettes/--find-assets.html
+*.Rcheck/

@@ -1,0 +1,66 @@
+url: https://renguangxi202-glitch.github.io/nhefs-smoking-cessation-causal/
+
+template:
+  bootstrap: 5
+  bootswatch: flatly
+
+home:
+  title: "nhefscausal: target-trial causal inference for NHEFS"
+  description: >
+    Reproducible smoking-cessation and 10-year weight-change analysis with
+    IPTW, g-computation, AIPW, TMLE, cross-fitted DML, diagnostics,
+    sensitivity analyses and quantitative bias analysis.
+
+navbar:
+  structure:
+    left: [intro, reference, articles, github]
+  components:
+    home: ~
+    github:
+      icon: fa-github
+      href: https://github.com/renguangxi202-glitch/nhefs-smoking-cessation-causal
+
+reference:
+  - title: "Package overview"
+    contents:
+      - nhefscausal-package
+  - title: "Data and cohort preparation"
+    contents:
+      - nhefs
+      - nhefs_codebook
+      - prepare_nhefs
+      - analytic_cohort
+      - nhefs_confounders
+      - sample_flow
+      - missingness_summary
+  - title: "Propensity scores, weights and diagnostics"
+    contents:
+      - fit_propensity_score
+      - add_iptw_weights
+      - effective_sample_size
+      - balance_table
+      - weight_diagnostics
+      - table1_baseline
+      - model_fit_stats
+  - title: "Causal estimators"
+    contents:
+      - estimate_effects
+      - summarise_effects
+      - bootstrap_effects
+      - tmle_effect
+      - dml_effect
+  - title: "Sensitivity and bias analysis"
+    contents:
+      - ipcw_sensitivity
+      - evalue_sensitivity
+      - subgroup_analysis
+      - quantitative_bias_analysis
+  - title: "Reproducible pipeline"
+    contents:
+      - run_analysis
+
+articles:
+  - title: "Articles"
+    navbar: ~
+    contents:
+      - nhefscausal

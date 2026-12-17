@@ -11,3 +11,10 @@
 "n_truncated",32
 "bootstrap_requested",1000
 "bootstrap_successful",1000
+"dml_n_folds",5
+"dml_n_trees",500
+"dml_ps_min",0.0168110275689223
+"dml_ps_max",0.753567632367633
+"dml_ps_trimmed_min",0.0168110275689223
+"dml_ps_trimmed_max",0.753567632367633
+"dml_n_trimmed",0

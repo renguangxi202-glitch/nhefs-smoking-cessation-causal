@@ -1,3 +1,3 @@
-"estimator","estimate_kg","se_boot","ci_low","ci_high","n_used","n_boot","notes"
-"complete_case_stabilized_iptw",3.44053542964541,0.498540682611867,2.54398775334154,4.54375698591887,1566,1000,"Primary complete-case analytic cohort (n = 1,566); stabilized IPTW."
-"ipcw_plus_iptw",3.40446098495437,0.506558945072094,2.45908360951934,4.38194295973573,1566,500,"Censoring model for observing 1982 weight fitted in full cohort (n = 1,629); combined IPTW x IPCW weights among observed (n = 1,566)."
+"estimator","estimate_kg","se","ci_low","ci_high","n_used","n_boot","notes"
+"complete_case_stabilized_iptw",3.44053542964541,0.498540682611867,2.54398775334154,4.54375698591887,1566,1000,"Primary complete-case analytic cohort (n = 1566); stabilized IPTW."
+"ipcw_plus_iptw",3.40446098495437,0.506558945072094,2.45908360951934,4.38194295973573,1566,500,"Censoring model for observing 1982 weight fitted in full cohort (n = 1629); combined IPTW x IPCW weights among observed (n = 1566)."
