@@ -1,0 +1,4 @@
+"estimator","estimate_kg","se","sd_used","rr_point","rr_ci_lower","rr_ci_upper","evalue_point","evalue_ci","sd_type","notes"
+"ols_adjusted_conservative_sd_y",3.46262182922592,0.438454255085639,7.87991285435954,1.49163931246139,1.35098361700832,1.64693917118507,2.34799702161037,2.03958590891312,"SD(Y), conservative","Primary E-value; linear regression approximation for a continuous outcome."
+"ols_adjusted_residual_sd",3.46262182922592,0.438454255085639,7.32084261126567,1.53789254911828,1.3823799545641,1.71089973116639,2.44740942280191,2.1094249216855,"residual SD","Less conservative variant using residual SD from the outcome model."
+"aipw_conservative_sd_y_approx",3.44508552265526,0.490456963170003,7.87991285435954,1.48862156950233,1.33250528537829,1.66302843336074,2.34148299299693,1.99813660238703,"SD(Y), conservative","Approximate E-value applied to the AIPW ATE and its bootstrap SE."

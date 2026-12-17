@@ -1,0 +1,8 @@
+"estimator","label","estimate_kg","se_boot","ci_low","ci_high","ci_method"
+"naive","Naive (unadjusted)",2.54058145495589,0.489177291855575,1.6389813742721,3.53822510141647,"percentile bootstrap (1000 resamples; seed 20261218)"
+"ols","OLS regression adjustment",3.46262182922592,0.467795686584627,2.56814529349636,4.46224559516096,"percentile bootstrap (1000 resamples; seed 20261218)"
+"iptw_ht","IPTW (Horvitz-Thompson)",3.42401228008187,0.500727908246759,2.53363478337805,4.51991051629006,"percentile bootstrap (1000 resamples; seed 20261218)"
+"iptw_stabilized","Stabilized IPTW (normalized)",3.44053542964541,0.498540682611867,2.54398775334154,4.54375698591887,"percentile bootstrap (1000 resamples; seed 20261218)"
+"iptw_truncated","Truncated IPTW (1st/99th pct)",3.45929838361592,0.474138419333882,2.61087531757498,4.51913700628657,"percentile bootstrap (1000 resamples; seed 20261218)"
+"gcomp","G-computation (interaction model)",3.51478417128795,0.489472588252143,2.65336363677005,4.57042025325638,"percentile bootstrap (1000 resamples; seed 20261218)"
+"aipw","AIPW (doubly robust)",3.44508552265526,0.490456963170003,2.57589125565164,4.49351190109375,"percentile bootstrap (1000 resamples; seed 20261218)"

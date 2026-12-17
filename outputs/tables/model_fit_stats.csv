@@ -1,0 +1,13 @@
+"metric","value"
+"ps_model_auc",0.662650499585013
+"ps_model_aic",1714.89683071565
+"outcome_model_r2",0.147342809302658
+"outcome_model_adj_r2",0.136863839947387
+"outcome_resid_sd",7.32084261126567
+"gcomp_model_r2",0.149039176311878
+"gcomp_resid_sd",7.32303621613238
+"trunc_lower",1.07940840945469
+"trunc_upper",7.40988193494259
+"n_truncated",32
+"bootstrap_requested",1000
+"bootstrap_successful",1000

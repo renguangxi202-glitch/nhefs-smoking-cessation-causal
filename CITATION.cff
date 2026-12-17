@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this code or analysis, please cite this repository."
+title: "Smoking Cessation and 10-Year Weight Change: A Target-Trial Emulation in R"
+abstract: "A reproducible target-trial emulation of smoking cessation and 10-year weight change in the NHEFS cohort using seven causal estimators, propensity-score diagnostics, bootstrap inference, IPCW sensitivity, E-value and subgroup analyses."
+type: software
+authors:
+  - family-names: "Antide"
+    alias: "Antide"
+version: 1.0.0
+date-released: 2026-12-18
+license: MIT
+repository-code: "https://github.com/renguangxi202-glitch/nhefs-smoking-cessation-causal"
+keywords:
+  - causal inference
+  - target trial emulation
+  - propensity score
+  - IPTW
+  - AIPW
+  - g-computation
+  - NHEFS
+  - R
+  - preventive medicine

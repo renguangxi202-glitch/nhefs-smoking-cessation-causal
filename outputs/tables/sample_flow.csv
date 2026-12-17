@@ -1,0 +1,6 @@
+"step","description","n","percent_of_initial"
+"initial","NHEFS participants with 1971 baseline questionnaire",1629,100
+"excluded_missing_wt82","Excluded: missing 1982 weight (censored before 1982)",63,3.87
+"analytic","Complete-case analytic cohort",1566,96.13
+"treated_quit","Quit smoking between 1971 and 1982 (qsmk = 1)",403,24.74
+"control_continued","Continued smoking (qsmk = 0)",1163,71.39

@@ -1,0 +1,2 @@
+"term","estimate","se","odds_ratio","ci_low","ci_high","p_value","p_obs_analytic_min","p_obs_analytic_max","p_obs_analytic_mean"
+"qsmk in censoring model (observed 1982 weight)",-0.516867428829081,0.287716175551281,0.596385845963296,0.339330482897997,1.04817013263224,0.0724231407235231,0.548058042176908,0.998188979368657,0.964492486207886
